@@ -1,4 +1,4 @@
-html
+
 <!DOCTYPE html>
 <html lang="hr">
 <head>
@@ -7,7 +7,6 @@ html
     <title>Inventura 2026</title>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#007bff">
-    <link rel="manifest" href='data:application/manifest+json,{"name":"Inventura 2026","short_name":"Inventura","start_url":"https://github.io","display":"standalone","background_color":"#f4f4f9","theme_color":"#007bff","icons":[{"src":"https://flaticon.com","sizes":"512x512","type":"image/png"}]}'>
     <style>
         body { font-family: Arial, sans-serif; margin: 15px; background: #f4f4f9; color: #333; }
         h2 { text-align: center; }
@@ -16,19 +15,31 @@ html
         button:disabled { background: #999; }
         button.delete { background: #dc3545; }
         button.download { background: #28a745; }
-        button.share { background: #0078d4; margin-top: 12px; }
+        button.server { background: #198754; margin-top: 12px; font-size: 17px; }
+        button.test { background: #6c757d; font-size: 14px; padding: 8px; }
         button.edit { background: #ffc107; color: #000; padding: 6px 10px; font-size: 14px; width: auto; margin-top: 0; }
         input { width: 94%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; font-size: 16px; }
         video { width: 100%; max-height: 260px; background: #000; border-radius: 8px; margin-top: 10px; display: none; object-fit: cover; }
         #status { padding: 10px; margin-top: 10px; border-radius: 5px; font-size: 14px; display: none; background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        #serverStatus { padding: 8px; margin-top: 8px; border-radius: 5px; font-size: 14px; display: none; }
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
         th { background: #f2f2f2; }
+        small { color: #666; display: block; margin-top: 4px; }
     </style>
 </head>
 <body>
 
-    <h2>📦 Mobilna zarez.DjokoSavic57 Inventura 2026</h2>
+    <h2>📦 Djoletova Inventura 2026 (C:\inventura)</h2>
+
+    <div class="box">
+        <h3>⚙️ Podešavanje PC Servera</h3>
+        <label>Adresa računara (piše u crnom prozoru na PC-u):</label>
+        <input type="text" id="serverUrl" placeholder="npr. http://192.168.1.100:8000" />
+        <small>Unesi jednom – telefon će zapamtiti adresu.</small>
+        <button class="test" id="btnTestServer" type="button">🔌 Provjeri vezu sa C:\inventura</button>
+        <div id="serverStatus"></div>
+    </div>
 
     <div class="box">
         <h3>1. Skeniranje / Unos</h3>
@@ -43,7 +54,7 @@ html
 
     <div class="box">
         <h3>2. Zadržani artikli na telefonu (<span id="ukupnoStavki">0</span>)</h3>
-        <button class="share" id="btnPodijeli" type="button">☁️ Pošalji na OneDrive (inventura.txt)</button>
+        <button class="server" id="btnPosaljiServer" type="button">🖥️ Pošalji direktno u C:\inventura\inventura.txt</button>
         <button class="download" id="btnPreuzmi" type="button">💾 Preuzmi lokalno na telefon (CSV)</button>
         <button class="delete" id="btnObrisi" type="button">🗑️ Obriši sve sa telefona</button>
         
@@ -59,18 +70,51 @@ html
     const video = document.getElementById("video");
     const btnKamera = document.getElementById("btnKamera");
     const statusDiv = document.getElementById("status");
+    const serverStatusDiv = document.getElementById("serverStatus");
+    const serverUrlInput = document.getElementById("serverUrl");
+
+    // Učitaj zapamćenu IP adresu PC servera
+    serverUrlInput.value = localStorage.getItem("inventura_server_url") || "http://192.168.1.100:8000";
+    serverUrlInput.addEventListener("change", () => {
+        let val = serverUrlInput.value.trim().replace(/\/+$/, "");
+        if (val && !val.startsWith("http")) val = "http://" + val;
+        serverUrlInput.value = val;
+        localStorage.setItem("inventura_server_url", val);
+    });
 
     function poruka(t) { 
         statusDiv.style.display = "block"; 
         statusDiv.innerHTML = t; 
     }
 
+    function serverPoruka(t, ok = false) {
+        serverStatusDiv.style.display = "block";
+        serverStatusDiv.style.background = ok ? "#d4edda" : "#f8d7da";
+        serverStatusDiv.style.color = ok ? "#155724" : "#721c24";
+        serverStatusDiv.style.border = ok ? "1px solid #c3e6cb" : "1px solid #f5c6cb";
+        serverStatusDiv.innerHTML = t;
+    }
+
+    document.getElementById("btnTestServer").onclick = async function() {
+        let baseUrl = serverUrlInput.value.trim().replace(/\/+$/, "");
+        if (!baseUrl) return serverPoruka("Unesi IP adresu računara!");
+        localStorage.setItem("inventura_server_url", baseUrl);
+        serverPoruka("Provjeravam vezu...", true);
+        try {
+            const res = await fetch(baseUrl + "/");
+            const txt = await res.text();
+            serverPoruka("✅ Povezano! " + txt, true);
+        } catch (err) {
+            serverPoruka("❌ Nema veze sa računarom. Provjeri da li je pokrenut pokreni_inventuru.bat i da li je u Chromeu dozvoljen 'Insecure content' za ovaj sajt.");
+        }
+    };
+
     btnKamera.onclick = async function() {
         if (aktivno) { ugasiKameru(); return; }
         statusDiv.style.display = "none";
 
         if (!window.isSecureContext) {
-            poruka("<b>BLOKIRANO:</b> Sajt mora biti otvoren preko <b>https://</b> adrese.");
+            poruka("<b>BLOKIRANO:</b> Kamera traži <b>https://</b> (GitHub Pages).");
             return;
         }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -167,6 +211,7 @@ html
         localStorage.setItem("inventura_artikli", JSON.stringify(artikli));
         prikazi();
     }
+
     function prikazi() {
         let tb = document.getElementById("tabelaArtikala");
         document.getElementById("ukupnoStavki").innerText = artikli.length;
@@ -182,6 +227,35 @@ html
 
     document.getElementById("btnDodaj").onclick = dodajArtikal;
 
+    // Slanje direktno na C:\inventura\inventura.txt
+    document.getElementById("btnPosaljiServer").onclick = async function() {
+        let txt = napraviTekst();
+        if (!txt) return alert("Lista je prazna!");
+
+        let baseUrl = serverUrlInput.value.trim().replace(/\/+$/, "");
+        if (!baseUrl) return alert("Unesi IP adresu računara!");
+        localStorage.setItem("inventura_server_url", baseUrl);
+
+        const btn = document.getElementById("btnPosaljiServer");
+        btn.disabled = true;
+        btn.innerText = "⏳ Šaljem u C:\\inventura...";
+
+        try {
+            const res = await fetch(baseUrl + "/inventura.txt", {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: txt
+            });
+            if (!res.ok) throw new Error("Server greška " + res.status);
+            alert("✅ Uspješno sačuvano u C:\\inventura\\inventura.txt!");
+        } catch (err) {
+            alert("❌ Greška pri slanju na PC: " + err.message + "\n\nProvjeri:\n1. Da li je na PC-u pokrenut pokreni_inventuru.bat\n2. Da li su telefon i PC na istom Wi-Fi-ju\n3. Da li je u Chromeu na telefonu dozvoljen 'Insecure content'");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "🖥️ Pošalji direktno u C:\\inventura\\inventura.txt";
+        }
+    };
+
     document.getElementById("btnPreuzmi").onclick = () => {
         let txt = napraviTekst();
         if (!txt) return alert("Lista je prazna!");
@@ -191,32 +265,8 @@ html
         l.click();
     };
 
-    document.getElementById("btnPodijeli").onclick = async () => {
-        let txt = napraviTekst();
-        if (!txt) return alert("Lista je prazna!");
-
-        let fajl = new File([txt], "inventura.txt", { type: "text/plain" });
-        
-        if (navigator.canShare && navigator.canShare({ files: [fajl] })) {
-            try {
-                await navigator.share({
-                    files: [fajl],
-                    title: "Inventura 2026"
-                });
-                return;
-            } catch (err) {
-                if (err.name !== "AbortError") {
-                    alert("Greška pri slanju fajla: " + err.message);
-                }
-                return;
-            }
-        }
-
-        alert("Vaš pregledač ne podržava slanje fajlova. Kliknite zeleno dugme za preuzimanje.");
-    };
-
     document.getElementById("btnObrisi").onclick = () => {
-        if (confirm("Da li sigurno želite obrisati sve stavke sa telefona?")) {
+        if (confirm("Da li sigurno želite obrisati sve artikle sa telefona?")) {
             artikli = [];
             localStorage.removeItem("inventura_artikli");
             prikazi();
@@ -227,4 +277,3 @@ html
 </script>
 </body>
 </html>
-
